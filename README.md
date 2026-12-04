@@ -36,7 +36,7 @@ The standard variables of OpenTelemetry (`.env`, environment variables or `confi
 | `OTEL_RESOURCE_ATTRIBUTES` | Other attributes of the application, e.g. `team=api,region=eu` |
 | `OTEL_TRACES_SAMPLER_ARG` | The ratio of the traces kept when they start here, from `0` to `1`, `1` by default; a trace started by Caddy or a client keeps its decision |
 | `OTEL_SDK_DISABLED` | `true` to disable the telemetry |
-| `OTEL_EXPORT_EVERY_REQUESTS` | In a worker, export every N requests, `10` by default |
+| `OTEL_EXPORT_EVERY_REQUESTS` | In a worker, export every N requests, `10` by default in production, `1` otherwise |
 | `OTEL_EXPORT_AFTER_SECONDS` | In a worker, export at the latest N seconds after the previous export, `10` by default (`0` for never) |
 
 The environment (`APP_ENV`) is the `deployment.environment.name` of the telemetry.
@@ -78,13 +78,22 @@ $counter = $this->tracing->meter()->createCounter('reports.built');
   exported every `OTEL_EXPORT_EVERY_REQUESTS` requests, or when the previous export is older than
   `OTEL_EXPORT_AFTER_SECONDS`; and a last time when the worker stops. In a classic PHP request, it is exported at the end
   of the request.
+- A worker cannot run anything between two requests: a worker without request keeps what it did not export yet until its
+  next request or until it stops (`MAX_REQUESTS`, deployment). With a steady traffic, the batches leave right away;
+  outside production, where the requests are few and spread over the workers, each request is exported by default.
 - The metrics use the delta temporality: each worker exports what changed since its previous export.
 
 ## With Caddy (FrankenPHP)
 
-With the `tracing` directive of Caddy (e.g. `CADDY_SERVER_EXTRA_DIRECTIVES=tracing` with the FrankenPHP image), Caddy
-traces the requests too and exports its spans with the same `OTEL_*` variables (it supports `http/protobuf`): the spans
-of PHP are children of the one of Caddy.
+With the `tracing` directive of Caddy, Caddy traces the requests too and exports its spans with the same `OTEL_*`
+variables (it supports `http/protobuf`): its span covers the whole request seen by the HTTP server, and the span of PHP
+is its child. Named `handler` by default, give it a clearer name with the FrankenPHP image:
+
+```bash
+docker run ... -e CADDY_SERVER_EXTRA_DIRECTIVES=$'tracing {\n\tspan "caddy {http.request.method}"\n}' ...
+```
+
+Keep the path out of the name (`{http.request.uri.path}`): a name per URL prevents grouping the requests.
 
 ## Automatic instrumentations
 
