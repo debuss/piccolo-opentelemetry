@@ -21,8 +21,12 @@ use InvalidArgumentException;
  * - OTEL_SDK_DISABLED: `true` to disable the telemetry.
  *
  * And for a worker, when the telemetry is exported (after the response, see Telemetry::reset()):
- * - OTEL_EXPORT_EVERY_REQUESTS: every N requests, 10 by default;
+ * - OTEL_EXPORT_EVERY_REQUESTS: every N requests, 10 by default in production, 1 otherwise;
  * - OTEL_EXPORT_AFTER_SECONDS: at the latest N seconds after the previous export, 10 by default.
+ *
+ * A worker without request keeps what it did not export yet until its next request or until it stops: it cannot run
+ * anything between two requests. Outside production, where the requests are few and spread over the workers, each
+ * request is exported once its response is sent, so that the telemetry is seen right away.
  */
 final readonly class TelemetryConfig
 {
@@ -79,7 +83,7 @@ final readonly class TelemetryConfig
             environment: $environment,
             resourceAttributes: self::list(self::string($config, 'OTEL_RESOURCE_ATTRIBUTES')),
             samplerRatio: $ratio,
-            exportEveryRequests: max(1, self::integer($config, 'OTEL_EXPORT_EVERY_REQUESTS', 10)),
+            exportEveryRequests: max(1, self::integer($config, 'OTEL_EXPORT_EVERY_REQUESTS', $environment === 'production' ? 10 : 1)),
             exportAfterSeconds: self::integer($config, 'OTEL_EXPORT_AFTER_SECONDS', 10)
         );
     }
