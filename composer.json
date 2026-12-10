@@ -32,7 +32,7 @@
   },
   "require": {
     "php": "^8.4",
-    "debuss-a/piccolo-framework": "^0.6.1",
+    "debuss-a/piccolo-framework": "^0.6.1 || ^0.7",
     "open-telemetry/exporter-otlp": "^1.7",
     "open-telemetry/sdk": "^1.19",
     "open-telemetry/sem-conv": "^1.37"
